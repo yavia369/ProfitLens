@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-10-19_
+_Last updated: 2026-11-22_
 
 ## Current phase
 **All planned phases (1–9) complete.** Phase 9 approved by the owner on 2026-10-19 ("CONFIRM PHASE 9").
@@ -161,6 +161,14 @@ Phase 7 plan (PRODUCT_REQUIREMENTS M2):
   - accessibility: axe WCAG 2.2 AA clean on every page in light and dark mode, skip link, keyboard checks (e2e);
   - security review `docs/SECURITY_REVIEW.md`: nonce CSP + HSTS, dependency fix, bundle and entry-point sweep;
   - failed-job list in the Sync Center, request ids, server error hook (`ERROR_REPORT_URL`); README owner guide.
+- Post-launch (2026-11-22, owner request): **delete a store** from Settings → Stores & integrations (owners/admins,
+  type the store name to confirm). `deleteStore` (`packages/core/src/shopify/store-removal.ts`) removes ProfitLens's
+  webhook subscriptions in Shopify (best effort), then in one transaction writes a `store.delete` audit entry, deletes
+  the store (every store-owned table cascades; mapped ad accounts become unassigned) and the app credentials if no
+  other store uses them. The custom app stays installed in Shopify until the merchant uninstalls it there. The worker
+  skips queued jobs for deleted stores and payment connections. The demo store is built-in sample data, not deletable.
+- Ops note: on 2026-11-19 20:02 UTC Railway removed the `web` and `worker` deployments (likely the 30-day trial
+  ending; not confirmed) and the site answered 404 until the owner redeployed on 2026-11-22.
 
 ## In progress
 - Nothing in progress. Waiting for the Railway deployment (B5), then: live health/header check, webhook
@@ -210,6 +218,8 @@ Phase 7 plan (PRODUCT_REQUIREMENTS M2):
 2. After deployment: register webhooks (B6, with approval), verify on the live URL.
 
 ## Test results
+- 2026-11-22 (store deletion): `pnpm test` 219/219 (4 new deletion tests on real Postgres), `pnpm typecheck`,
+  `next build`; delete flow driven in headless Chromium at desktop and mobile widths.
 - 2026-10-19 (Phase 9): `pnpm test` 215/215, `pnpm typecheck`, `next build`, Playwright 14/14 (incl. axe scan, CSP), Docker image + compose verified, 100k-order benchmark all p95 < 1 s.
 - 2026-10-19 (Phase 8): `pnpm test` 209/209, `pnpm typecheck`, `next build`, Playwright 12/12; live ECB import; Luraflo recalculated on engine 1.1.0.
 - 2026-10-19 (Phase 7): `pnpm test` 177/177, `pnpm typecheck`, `next build`, Playwright 12/12; Luraflo customers = ShopifyQL.

@@ -7,7 +7,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import { createHmac } from "node:crypto";
-import { connectStoreWithClientCredentials, ConnectionError, dayBoundsUtc, handleShopifyWebhook, registerShopifyWebhooks, ShopifySyncService, WEBHOOK_TOPICS } from "../src/shopify";
+import { connectStoreWithClientCredentials, ConnectionError, dayBoundsUtc, deleteStore, handleShopifyWebhook, registerShopifyWebhooks, ShopifySyncService, WEBHOOK_TOPICS } from "../src/shopify";
 import {
   applyCostImport,
   applyRecalc,
@@ -666,6 +666,84 @@ describe("Shopify webhook subscriptions", () => {
     expect(state.subs.filter((x) => x.uri.startsWith("https://app.profitlens.example"))).toHaveLength(0);
     expect(state.subs).toContainEqual(other);
     expect((await db.select().from(schema.auditLog)).filter((a) => a.action === "webhooks.register")).toHaveLength(2);
+  });
+});
+
+describe("store deletion", () => {
+  const NOW = new Date("2026-10-18T03:00:00Z");
+  const other = { id: "gid://shopify/WebhookSubscription/1", topic: "ORDERS_CREATE", uri: "https://other-app.example/hooks" };
+  const setup = async () => {
+    const state = { orders: [pagedOrder()], products: [product("31.20")], scopes: ALL_SCOPES, ordersCount: 1, tokenRequests: 0, subs: [other] };
+    const deps = { db, keyring, apiVersion: "2026-10", fetch: fakeShopify(state), sleep: async () => {}, now: () => NOW };
+    const scope = await seedOrg("owner");
+    const conn = await connectStoreWithClientCredentials(deps, scope, { shopDomain: SHOP, clientId: "client-id-123", clientSecret: "shpss_very_secret_value" });
+    await new ShopifySyncService(deps).backfill(conn.storeId);
+    await registerShopifyWebhooks(deps, conn.storeId, "https://app.profitlens.example");
+    return { state, deps, scope, storeId: conn.storeId };
+  };
+  /** Rows left in every table that has a store_id column. */
+  const leftovers = async (storeId: string) => {
+    const tables = (await db.execute(sql`select table_name from information_schema.columns where column_name = 'store_id' and table_schema = current_schema()`)).rows as { table_name: string }[];
+    const left: Record<string, number> = {};
+    for (const { table_name } of tables) {
+      const n = await count(table_name, storeId);
+      if (n) left[table_name] = n;
+    }
+    return left;
+  };
+
+  it("erases every store-owned row, the app credentials and ProfitLens webhooks, and keeps an audit entry", async () => {
+    const { state, deps, scope, storeId } = await setup();
+    expect(await count("order", storeId)).toBe(1);
+    expect(state.subs).toHaveLength(WEBHOOK_TOPICS.length + 1);
+
+    const result = await deleteStore(deps, scope, storeId, { confirmName: " Luraflo Test " });
+    expect(result).toEqual({ name: "Luraflo Test", shopDomain: SHOP, webhooksRemoved: WEBHOOK_TOPICS.length, webhookError: null });
+    expect(await db.select().from(schema.store)).toHaveLength(0);
+    expect(await leftovers(storeId)).toEqual({});
+    expect(await db.select().from(schema.shopifyApp)).toHaveLength(0);
+    expect(state.subs).toEqual([other]); // another app's subscription is left alone
+    const audit = (await db.select().from(schema.auditLog)).find((a) => a.action === "store.delete");
+    expect(audit).toMatchObject({ entityId: storeId, actorUserId: scope.userId, storeId: null, before: { name: "Luraflo Test", shopDomain: SHOP } });
+
+    // Webhooks still in flight for the deleted shop are acknowledged and ignored; the store can be connected again.
+    const raw = Buffer.from("{}");
+    const h: Record<string, string> = { "x-shopify-topic": "orders/updated", "x-shopify-shop-domain": SHOP, "x-shopify-webhook-id": "late-1", "x-shopify-hmac-sha256": "x" };
+    expect(await handleShopifyWebhook({ db, keyring, jobs: { send: async () => null } }, raw, (n) => h[n] ?? null)).toEqual({ status: 200, outcome: "unknown_shop" });
+    const again = await connectStoreWithClientCredentials(deps, scope, { shopDomain: SHOP, clientId: "client-id-123", clientSecret: "shpss_very_secret_value" });
+    expect(again.storeId).not.toBe(storeId);
+  });
+
+  it("requires the exact store name, an owner or admin, and the store's own workspace", async () => {
+    const { deps, scope, storeId } = await setup();
+    await expect(deleteStore(deps, scope, storeId, { confirmName: "luraflo test" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(deleteStore(deps, { ...scope, role: "editor" }, storeId, { confirmName: "Luraflo Test" })).rejects.toThrow("lacks admin permission");
+    const intruder = await seedOrg("intruder");
+    await expect(deleteStore(deps, intruder, storeId, { confirmName: "Luraflo Test" })).rejects.toMatchObject({ code: "not_found" });
+    expect(await db.select().from(schema.store)).toHaveLength(1);
+    expect(await count("order", storeId)).toBe(1);
+  });
+
+  it("still deletes the store when Shopify can no longer be reached, and reports why", async () => {
+    const { scope, storeId } = await setup();
+    await db.update(schema.storeConnection).set({ accessTokenExpiresAt: new Date(0) }); // force a new token request
+    const failing = (async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({ error: "invalid_client" }), text: async () => "invalid_client" })) as unknown as FetchLike;
+    const result = await deleteStore({ db, keyring, apiVersion: "2026-10", fetch: failing, sleep: async () => {} }, scope, storeId, { confirmName: "Luraflo Test" });
+    expect(result.webhooksRemoved).toBeNull();
+    expect(result.webhookError).toBeTruthy();
+    expect(await leftovers(storeId)).toEqual({});
+  });
+
+  it("skips Shopify for uninstalled stores and keeps app credentials another store still uses", async () => {
+    const { deps, scope, storeId } = await setup();
+    const [app] = await db.select().from(schema.shopifyApp);
+    const [second] = await db.insert(schema.store).values({ organizationId: scope.organizationId, shopDomain: "second.myshopify.com", name: "Second", currency: "AUD", ianaTimezone: "Australia/Sydney", status: "active" }).returning();
+    await db.insert(schema.storeConnection).values({ storeId: second!.id, shopifyAppId: app!.id, accessTokenEnc: "x", grantedScopes: ALL_SCOPES });
+    await db.update(schema.storeConnection).set({ status: "revoked" }).where(eq(schema.storeConnection.storeId, storeId));
+    const result = await deleteStore(deps, scope, storeId, { confirmName: "Luraflo Test" });
+    expect(result).toMatchObject({ webhooksRemoved: null, webhookError: null });
+    expect(await db.select().from(schema.shopifyApp)).toHaveLength(1);
+    expect((await db.select().from(schema.store)).map((s) => s.name)).toEqual(["Second"]);
   });
 });
 

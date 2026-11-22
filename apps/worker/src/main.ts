@@ -33,6 +33,12 @@ async function main() {
     boss.work<T>(name, { batchSize: 1 }, async (jobs) => {
       for (const job of jobs) {
         const started = Date.now();
+        // Jobs queued before a store was deleted have nothing left to work on; retrying would only fill the dead-letter list.
+        const [exists] = await deps.db.select({ id: schema.store.id }).from(schema.store).where(eq(schema.store.id, job.data.storeId)).limit(1);
+        if (!exists) {
+          log.info({ queue: name, jobId: job.id, storeId: job.data.storeId }, "job skipped: store deleted");
+          continue;
+        }
         log.info({ queue: name, jobId: job.id, storeId: job.data.storeId }, "job started");
         try {
           const result = await fn(job.data);
@@ -62,6 +68,12 @@ async function main() {
   });
   await boss.work<PaymentsJob>(QUEUES.paymentsSync, { batchSize: 1 }, async (jobs) => {
     for (const job of jobs) {
+      // Payment connections are erased with their store; a job queued before that has nothing to sync.
+      const [exists] = await deps.db.select({ id: schema.paymentConnection.id }).from(schema.paymentConnection).where(eq(schema.paymentConnection.id, job.data.connectionId)).limit(1);
+      if (!exists) {
+        log.info({ queue: QUEUES.paymentsSync, jobId: job.id, connectionId: job.data.connectionId }, "job skipped: payment connection deleted");
+        continue;
+      }
       log.info({ queue: QUEUES.paymentsSync, jobId: job.id, connectionId: job.data.connectionId }, "job started");
       try {
         const result = await syncPaymentGateway(deps, job.data.connectionId);

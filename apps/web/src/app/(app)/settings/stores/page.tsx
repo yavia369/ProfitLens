@@ -1,7 +1,7 @@
-import { FlaskConical, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConnectStoreForm } from "@/components/sync/connect-store-form";
+import { StoreList } from "@/components/sync/store-list";
 import { listAdAccounts, listAdConnections } from "@profitlens/core/ads";
 import { AdAccountRow, ConnectGoogleAdsForm, ConnectMetaForm } from "@/components/ads/google-ads";
 import { listPaymentConnections, listUnmatchedGatewayPayments, GATEWAY_LABEL } from "@profitlens/core/payments";
@@ -36,18 +36,7 @@ export default async function StoresPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <ul className="divide-y rounded-lg border">
-            {stores.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-                {s.isDemo ? <FlaskConical className="size-4 text-demo" aria-hidden /> : <Store className="size-4 text-muted-foreground" aria-hidden />}
-                <span className="font-medium">{s.name}</span>
-                {s.isDemo ? <Badge variant="demo">Demo — sample data</Badge> : <Badge variant="positive">Shopify</Badge>}
-                <span className="ml-auto text-muted-foreground">
-                  {s.currency} · {s.timezone}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <StoreList stores={stores} canDelete={isAdmin} />
         </CardContent>
       </Card>
 

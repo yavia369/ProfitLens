@@ -3,7 +3,7 @@
 import { AdsSyncService, connectGoogleAdsServiceAccount, connectMetaSystemUser, GoogleAdsError, mapAdAccount, MetaAdsError } from "@profitlens/core/ads";
 import { enqueueBackfill, enqueueIncremental, QUEUES } from "@profitlens/core/jobs";
 import { connectPaymentGateway, GatewayApiError, syncPaymentGateway, type GatewaySyncResult } from "@profitlens/core/payments";
-import { connectStoreWithClientCredentials, ConnectionError } from "@profitlens/core/shopify";
+import { connectStoreWithClientCredentials, ConnectionError, deleteStore } from "@profitlens/core/shopify";
 import { assertRole, assertStoresInScope, schema, TenantAccessError } from "@profitlens/db";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -40,6 +40,25 @@ export async function connectStoreAction(_prev: ActionState | null, form: FormDa
     if (e instanceof ConnectionError || e instanceof TenantAccessError) return { ok: false, message: e.message };
     console.error("connectStoreAction", e);
     return { ok: false, message: "Unexpected error while connecting. Please try again." };
+  }
+}
+
+export async function deleteStoreAction(storeId: string, confirmName: string): Promise<ActionState> {
+  const session = await requireAppSession();
+  try {
+    const result = await deleteStore(shopifyDeps(), session.scope, storeId, { confirmName });
+    revalidatePath("/", "layout");
+    const shopify = result.webhookError
+      ? ` ProfitLens could not reach Shopify to stop its notifications (${result.webhookError}).`
+      : "";
+    return {
+      ok: true,
+      message: `Deleted ${result.name} and all of its data from ProfitLens.${shopify} To revoke access completely, also uninstall the ProfitLens app from ${result.shopDomain} in Shopify admin (Settings → Apps).`,
+    };
+  } catch (e) {
+    if (e instanceof ConnectionError || e instanceof TenantAccessError) return { ok: false, message: e.message };
+    console.error("deleteStoreAction", e);
+    return { ok: false, message: "Unexpected error while deleting the store. The store was not deleted; please try again." };
   }
 }
 
