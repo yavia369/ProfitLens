@@ -6,24 +6,24 @@ permissions) of the store you're connecting.
 This creates a private ProfitLens app inside your store's own Shopify organization, with **read-only**
 access. ProfitLens never writes to your store.
 
-> Why this method: ProfitLens isn't publicly deployed yet, so Shopify can't redirect to it during a normal
-> OAuth install. Apps created in your store's own organization can be installed from the Dev Dashboard,
+> Why this method: apps created in your store's own Shopify organization can be installed from the Dev Dashboard,
 > and ProfitLens then requests short-lived (24-hour) access tokens from Shopify with the app's client
 > credentials. This is Shopify's documented method for apps acting on stores in your own organization:
 > https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard
+> The app must be created in the **same organization as the store**; create one app per store.
 
 ---
 
 ## Step 1: Open the Dev Dashboard
-1. Sign in to the Shopify admin of **LURAFLO** as the owner.
+1. Sign in to the Shopify admin of the store you're connecting, as the owner.
 2. Open https://dev.shopify.com/dashboard in the same browser.
    - Alternative route: Shopify admin → **Settings** → **Apps** → **Develop apps** → follow the link to build apps in the Dev Dashboard.
-3. If you're asked to choose an organization, pick the one that contains the **LURAFLO** store (not a Partner organization).
+3. If you're asked to choose an organization, pick the one that contains **this store** (not a Partner organization).
 
 ## Step 2: Create the app
 1. Make sure **Apps** is selected in the left sidebar, then click **Create app** (top right).
 2. Choose **Start from Dev Dashboard**.
-3. Name it **ProfitLens**, then click **Create**.
+3. Name it **ProfitLens** (e.g. `ProfitLens – <store name>` if you connect several stores), then click **Create**.
 
 ## Step 3: Create and release a version (this sets the permissions)
 On the app's **Versions** page, fill in:
@@ -32,8 +32,9 @@ On the app's **Versions** page, fill in:
 |---|---|
 | **App URL** | leave the default `https://shopify.dev/apps/default-app-home` |
 | **Embed app in Shopify admin** | off, if the option is shown (ProfitLens runs on its own site) |
-| **Webhooks API version** | `2026-10` (the newest) |
+| **Webhooks API version** | `2026-10` |
 | **Scopes** | the list below |
+| **Compliance webhooks** (if shown) | `https://<your ProfitLens address>/api/webhooks/shopify` for all three |
 
 Scopes to add (all read-only):
 ```
@@ -51,31 +52,29 @@ read_orders, read_all_orders, read_products, read_inventory, read_customers, rea
 
 Click **Release**.
 
-> **If Release fails** with an error mentioning `read_all_orders` or access approval: remove `read_all_orders`,
-> release again, and tell me. ProfitLens will import the last 60 days and show "history limited" until access
-> is granted.
+> **If Release fails** with an error mentioning `read_all_orders` or access approval: remove `read_all_orders`
+> and release again. ProfitLens then imports the last 60 days and shows "history limited" until access is granted.
 
-## Step 4: Install the app on LURAFLO
+## Step 4: Install the app on the store
 1. Open the app and click **Install app** at the top of the **Installs** card.
-2. In the tab that opens, select the **LURAFLO** store.
+2. In the tab that opens, select the store.
 3. Review the requested permissions (all "read"/"view") and click **Install**.
 
-## Step 5: Copy the credentials (do NOT paste them into the chat)
+## Step 5: Copy the credentials
 1. In the app, open **Settings** (or **App settings**).
-2. Copy the **Client ID** and the **Client secret**.
+2. Copy the **Client ID** and the **Client secret**. Don't paste them into chats or emails.
+3. Note the store's **myshopify.com** domain: Shopify admin → **Settings** → **Domains** (shown as
+   `something.myshopify.com`). A custom domain such as `example.com` does not work here.
 
-## Step 6: Give the credentials to the ProfitLens development environment
-1. In this Claude session's title bar, open the **cloud environment** menu and choose **Edit**.
-2. Add these **environment variables** (use the *Network secrets* / *API credentials* section if your app shows one; otherwise add them as environment variables):
+## Step 6: Connect in ProfitLens
+1. Sign in to ProfitLens as a workspace owner or admin and open **Settings → Stores & integrations**.
+2. Under **Connect a Shopify store**, enter the myshopify.com domain, the Client ID and the Client secret.
+3. Click **Connect store**. ProfitLens checks the credentials, scopes and shop with Shopify before saving anything,
+   then starts the historical import. Follow it in **Settings → Sync center**.
+4. Then set up costs (Costs → Product costs, Shipping, Transaction fees, Expenses) so net profit is complete.
 
-   | Name | Value |
-   |---|---|
-   | `SHOPIFY_CLIENT_ID` | the Client ID |
-   | `SHOPIFY_CLIENT_SECRET` | the Client secret |
-   | `SHOPIFY_SHOP_DOMAIN` | `gpnj6g-tr.myshopify.com` |
-
-3. Save, then **start a new session** in this environment and send: **"Continue Phase 4."**
-   The new session reads `docs/PROJECT_STATUS.md` and picks up exactly where this one stopped.
+Developers can also connect from the worker CLI with `SHOPIFY_SHOP_DOMAIN`, `SHOPIFY_CLIENT_ID` and
+`SHOPIFY_CLIENT_SECRET` environment variables (`pnpm --filter @profitlens/worker sync connect <email>`).
 
 ---
 
@@ -85,6 +84,6 @@ Click **Release**.
 - To revoke access at any time: Shopify admin → **Settings** → **Apps** → ProfitLens → **Uninstall**, or rotate the
   client secret in the Dev Dashboard.
 
-### Later: public deployment
-Once ProfitLens is deployed on a public HTTPS domain (Phase 9), webhooks will be registered so changes arrive
-within seconds. Until then, ProfitLens polls Shopify for changes every 15 minutes.
+### Updates after connecting
+ProfitLens polls Shopify for changes every 15 minutes. Optional real-time webhooks (changes within seconds) are
+registered per store with the worker CLI `webhooks-register <storeId>` (docs/DEPLOYMENT.md, "After the first deploy").
