@@ -13,10 +13,27 @@ export interface BulkOperationStatus {
   partialDataUrl: string | null;
 }
 
+/**
+ * Dev Dashboard apps must opt in to bulk queries (app → Settings → Access requests); Shopify turns the opt-in off
+ * again after 31 days without a bulk query. Without it, bulkOperationRunQuery is ACCESS_DENIED although the
+ * credentials are fine (DOCUMENTED: shopify.dev/docs/api/usage/bulk-operations/queries, "Enabling access").
+ */
+export const BULK_QUERIES_DISABLED_MESSAGE =
+  "Bulk queries aren't enabled for this store's ProfitLens app in Shopify. In the Shopify Dev Dashboard open the app → Settings → Access requests → Enable bulk queries, then click Re-import history. (Shopify switches this off again if the app runs no bulk query for 31 days.)";
+
 export async function startBulkQuery(client: AdminClient, query: string): Promise<string> {
-  const { data } = await client.request<{
+  let data: {
     bulkOperationRunQuery: { bulkOperation: { id: string; status: string } | null; userErrors: { field: string[] | null; message: string; code: string | null }[] };
-  }>(BULK_RUN_MUTATION, { query }, 10);
+  };
+  try {
+    ({ data } = await client.request<typeof data>(BULK_RUN_MUTATION, { query }, 10));
+  } catch (e) {
+    // A GraphQL ACCESS_DENIED on the mutation itself (HTTP 200) is the missing opt-in, not rejected credentials.
+    if (e instanceof ShopifyError && e.kind === "auth" && e.status === 200 && /bulkOperationRunQuery/i.test(e.message)) {
+      throw new ShopifyError(BULK_QUERIES_DISABLED_MESSAGE, "config", 200, e.details);
+    }
+    throw e;
+  }
   const r = data.bulkOperationRunQuery;
   if (r.userErrors.length || !r.bulkOperation) {
     throw new ShopifyError(`Bulk operation rejected: ${r.userErrors.map((e) => e.message).join("; ")}`, "user", 200, r.userErrors);

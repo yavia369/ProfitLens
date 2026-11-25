@@ -11,6 +11,7 @@ import {
   parseWebhookHeaders,
   requestClientCredentialsToken,
   ShopifyError,
+  startBulkQuery,
   TokenProvider,
   verifyOAuthQueryHmac,
   verifyWebhookHmac,
@@ -141,6 +142,17 @@ describe("GraphQL client", () => {
 
     const g = fakeFetch([{ status: 200, body: { errors: [{ message: "Access denied for orders", extensions: { code: "ACCESS_DENIED" } }] } }]);
     await expect(new AdminClient({ ...base, fetch: g }).request("{ orders { id } }")).rejects.toMatchObject({ kind: "auth" });
+  });
+
+  it("reports a bulk-query ACCESS_DENIED as the missing Dev Dashboard opt-in, not bad credentials", async () => {
+    const message = "Access denied for bulkOperationRunQuery field. Required access: Only accessible by supported access tokens.";
+    const f = fakeFetch([{ status: 200, body: { errors: [{ message, extensions: { code: "ACCESS_DENIED" } }] } }]);
+    await expect(startBulkQuery(new AdminClient({ ...base, fetch: f }), "{ orders { edges { node { id } } } }")).rejects.toMatchObject({
+      kind: "config",
+      message: expect.stringContaining("Enable bulk queries"),
+    });
+    const g = fakeFetch([{ status: 401, body: "Invalid API key or access token" }]);
+    await expect(startBulkQuery(new AdminClient({ ...base, fetch: g }), "{ orders { edges { node { id } } } }")).rejects.toMatchObject({ kind: "auth" });
   });
 
   it("waits proactively when the bucket is nearly empty", async () => {

@@ -91,6 +91,11 @@ export class ShopifySyncService {
         .update(schema.syncJob)
         .set({ status: "succeeded", finishedAt: this.now(), stats: (result.stats ?? {}) as unknown as Record<string, number> })
         .where(eq(schema.syncJob.id, job!.id));
+      // A job that reached Shopify and finished proves access works again (e.g. after the owner fixed the app).
+      await db
+        .update(schema.storeConnection)
+        .set({ status: "active", lastError: null })
+        .where(and(eq(schema.storeConnection.storeId, storeId), eq(schema.storeConnection.status, "needs_reauth")));
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

@@ -43,7 +43,7 @@ let pool: pg.Pool;
 let db: Database;
 
 /** In-memory fake of the Shopify endpoints used by the sync (driven by mutable state per test). */
-function fakeShopify(state: { orders: RawOrder[]; products: RawProduct[]; scopes: string; ordersCount: number; tokenRequests: number; subs?: { id: string; topic: string; uri: string }[] }) {
+function fakeShopify(state: { orders: RawOrder[]; products: RawProduct[]; scopes: string; ordersCount: number; tokenRequests: number; subs?: { id: string; topic: string; uri: string }[]; bulkDenied?: boolean }) {
   const respond = (status: number, body: unknown) => ({
     ok: status < 300,
     status,
@@ -88,6 +88,10 @@ function fakeShopify(state: { orders: RawOrder[]; products: RawProduct[]; scopes
     if (query.includes("ShopInfo"))
       return respond(200, { data: { shop: { id: "gid://shopify/Shop/1", name: "Luraflo Test", myshopifyDomain: SHOP, currencyCode: "AUD", ianaTimezone: "Australia/Sydney", taxesIncluded: false, plan: { displayName: "Basic", publicDisplayName: "Basic", shopifyPlus: false, partnerDevelopment: false } } }, extensions: { cost } });
     if (query.includes("RunBulk")) {
+      if (state.bulkDenied) {
+        const message = "Access denied for bulkOperationRunQuery field. Required access: Only accessible by supported access tokens.";
+        return respond(200, { errors: [{ message, extensions: { code: "ACCESS_DENIED" } }], extensions: { cost } });
+      }
       const id = String(variables.query).includes("products") && !String(variables.query).includes("orders") ? "gid://shopify/BulkOperation/1" : "gid://shopify/BulkOperation/2";
       return respond(200, { data: { bulkOperationRunQuery: { bulkOperation: { id, status: "CREATED" }, userErrors: [] } }, extensions: { cost } });
     }
@@ -194,6 +198,21 @@ describe("Shopify connection and sync (mock Shopify, real Postgres)", () => {
     const { deps } = await setup();
     const other = await seedOrg("intruder");
     await expect(connectStoreWithClientCredentials(deps, other, { shopDomain: SHOP, clientId: "client-id-999", clientSecret: "secret-999999" })).rejects.toBeInstanceOf(ConnectionError);
+  });
+
+  it("explains a missing bulk-queries opt-in without marking the credentials bad, and clears a stale needs_reauth on success", async () => {
+    const { state, conn, sync } = await setup();
+    (state as { bulkDenied?: boolean }).bulkDenied = true;
+    await expect(sync.backfill(conn.storeId)).rejects.toMatchObject({ kind: "config", message: expect.stringContaining("Enable bulk queries") });
+    expect((await db.select().from(schema.storeConnection))[0]).toMatchObject({ status: "active" });
+    const [failed] = await db.select().from(schema.syncJob).where(eq(schema.syncJob.storeId, conn.storeId));
+    expect(failed).toMatchObject({ status: "failed", lastError: expect.stringContaining("Access requests") });
+
+    // A connection flagged earlier recovers as soon as a sync gets through.
+    await db.update(schema.storeConnection).set({ status: "needs_reauth", lastError: "old error" });
+    (state as { bulkDenied?: boolean }).bulkDenied = false;
+    await sync.backfill(conn.storeId);
+    expect((await db.select().from(schema.storeConnection))[0]).toMatchObject({ status: "active", lastError: null });
   });
 
   it("backfills products and orders with all child facts, idempotently", async () => {

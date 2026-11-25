@@ -55,6 +55,13 @@ Click **Release**.
 > **If Release fails** with an error mentioning `read_all_orders` or access approval: remove `read_all_orders`
 > and release again. ProfitLens then imports the last 60 days and shows "history limited" until access is granted.
 
+## Step 3b: Enable bulk queries (required for the historical import)
+1. In the app, open **Settings** → **Access requests**.
+2. Next to **Bulk queries**, click **Enable bulk queries** (granted immediately, no review). Bulk *mutations* are not needed.
+
+Without this, the import fails with "Access denied for bulkOperationRunQuery". Shopify switches the permission off
+again if the app runs no bulk query for 31 days; if a later **Re-import history** fails the same way, enable it again.
+
 ## Step 4: Install the app on the store
 1. Open the app and click **Install app** at the top of the **Installs** card.
 2. In the tab that opens, select the store.
