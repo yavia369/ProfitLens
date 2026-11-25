@@ -35,23 +35,23 @@ Takes about 15 minutes, plus Google's review of step 2 (Explorer access is usual
    If you manage several accounts under a **manager account**, add it to the manager account instead and note the
    manager's customer ID (10 digits, top right in Google Ads).
 
-## 5. Store the key in the cloud environment
-In the Claude Code cloud environment settings (environment menu in the session title bar → **Edit**), add under
-**Environment variables** (not Network secrets — ProfitLens must read the values itself):
+## 5. Connect in ProfitLens
+1. Open **Settings → Stores & integrations** and scroll to **Google Ads** (owners and admins only).
+2. Open the downloaded `.json` key in a text editor, copy **all** of it, and paste it into **Service account key (JSON)**.
+3. **Manager account ID**: only if you added the service account to a manager account in step 4 (format `123-456-7890`).
+4. Click **Connect Google Ads**. ProfitLens checks access with Google and lists every ad account it can read.
+5. In the accounts table, pick the **store** each ad account belongs to (or **Not used**). The first spend import starts
+   right away; after that spend syncs every 6 hours. Leave **Sync** ticked.
 
-```
-GOOGLE_ADS_SERVICE_ACCOUNT_KEY=<the whole JSON key on one line, or the file base64-encoded>
-GOOGLE_ADS_LOGIN_CUSTOMER_ID=<manager account ID, digits only — only if you used a manager account>
-```
+The key is stored encrypted (AES-256-GCM) and never shown again. Developers can also connect from the worker CLI
+(`pnpm --filter @profitlens/worker sync ads-connect <email>` with `GOOGLE_ADS_SERVICE_ACCOUNT_KEY` set).
 
-To get the key on one line: open the `.json` file in a text editor and join it into a single line, or base64-encode
-the file (`base64 -w0 key.json` on Linux, `base64 -i key.json` on macOS). Both forms are accepted.
-
-Then start a new session and say **"Continue Phase 6"**. ProfitLens will verify access, list the ad accounts it can
-see, ask you which store each account belongs to, and import spend.
-
-Once ProfitLens is deployed (Phase 9), the same key can be pasted in **Settings → Stores & integrations → Google
-Ads** instead; it is stored encrypted (AES-256-GCM) and never shown again.
+## Adding another store's ad account later
+1. In Google Ads for that account: **Admin → Access and security → Users → +**, add the same service account email
+   as **Read only** (not needed if the account sits under a manager account the service account already has).
+2. In ProfitLens, paste the same JSON key again and click **Update key**: the account list refreshes, existing
+   store assignments are kept.
+3. Pick the store for the new account.
 
 ## Removing access
 Remove the service account user in Google Ads (Admin → Access and security), or delete its key in Google Cloud.
