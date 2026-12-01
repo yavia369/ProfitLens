@@ -6,8 +6,9 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { apiGet } from "@/lib/api-client";
-import { formatDate, formatInstant, formatMoney, formatPercent } from "@/lib/format";
+import { formatDate, formatInstant, formatMoney } from "@/lib/format";
 import { CostStatusBadge, OrderStatusBadge } from "./status-badge";
+import { ResultValue } from "@/components/ui/result-value";
 
 export function OrderDrawer({ storeId, orderId, currency, timezone, onClose }: { storeId: string; orderId: string | null; currency: string; timezone: string; onClose: () => void }) {
   const q = useQuery({
@@ -87,7 +88,10 @@ export function OrderDrawer({ storeId, orderId, currency, timezone, onClose }: {
                 <li className="flex items-center justify-between bg-muted/60 px-3 py-2.5 text-sm font-semibold">
                   <span>Order profit (before ads)</span>
                   <span className="tabular">
-                    {formatMoney(o.profit, currency)} <span className="font-normal text-muted-foreground">· {formatPercent(o.margin)} margin</span>
+                    <ResultValue value={o.profit} currency={currency} />{" "}
+                    <span className="font-normal text-muted-foreground">
+                      · <ResultValue value={o.margin} currency={currency} percent /> margin
+                    </span>
                   </span>
                 </li>
               </ul>

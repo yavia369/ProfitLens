@@ -15,6 +15,7 @@ import { apiGet } from "@/lib/api-client";
 import { formatCount, formatDate, formatDecimal, formatMoney, formatPercent, formatRatio, signOf } from "@/lib/format";
 import { useReportParams } from "@/lib/use-report-params";
 import { cn } from "@/lib/utils";
+import { ResultValue } from "@/components/ui/result-value";
 
 type CohortMetric = "revenue" | "grossProfit" | "retention";
 type Cell = CustomerReport["cohorts"][number]["cells"][number];
@@ -109,7 +110,7 @@ export function CustomersView() {
               <Stat label="Repeat rate" value={formatPercent(r.toDate.repeatRate)} note={`${formatCount(r.toDate.repeatCustomers)} with 2+ orders`} />
               <Stat label="Orders per customer" value={formatDecimal(r.toDate.ordersPerCustomer)} />
               <Stat label="Revenue per customer" value={money(r.toDate.revenuePerCustomer)} note="Observed LTV (revenue)" />
-              <Stat label="Gross profit per customer" value={money(r.toDate.grossProfitPerCustomer)} note="Observed LTV (revenue − COGS)" warning={cogsWarning} />
+              <Stat label="Gross profit per customer" value={<ResultValue value={r.toDate.grossProfitPerCustomer} currency={currency} />} note="Observed LTV (revenue − COGS)" warning={cogsWarning} />
               <Stat
                 label="LTV : CAC"
                 value={formatRatio(r.toDate.ltvToCac)}

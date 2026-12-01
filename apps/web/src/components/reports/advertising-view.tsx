@@ -17,6 +17,7 @@ import { formatCount, formatMoney, formatPercent, formatRatio, signOf } from "@/
 import { useReportParams } from "@/lib/use-report-params";
 import { cn } from "@/lib/utils";
 import { Stat, StatGrid } from "./stat";
+import { ResultValue } from "@/components/ui/result-value";
 
 type Unattributed = AdsReport["unattributed"][number];
 
@@ -40,11 +41,6 @@ function Roas({ value, below }: { value: string | null; below: boolean | null })
   );
 }
 
-function Signed({ value, currency }: { value: string | null; currency: string }) {
-  if (value === null) return <span className="text-subtle">—</span>;
-  const sign = signOf(value);
-  return <span className={cn(sign === 1 && "text-positive", sign === -1 && "text-negative")}>{formatMoney(value, currency, { signDisplay: "exceptZero" })}</span>;
-}
 
 export function AdvertisingView() {
   const [params, , qs] = useReportParams();
@@ -107,7 +103,7 @@ export function AdvertisingView() {
             <Stat label="Ad spend" value={money(r.totals.adSpend)} />
             <Stat label="Blended ROAS" value={formatRatio(r.totals.blendedRoas)} note={`Revenue ${money(r.totals.revenue)} ÷ ad spend`} />
             <Stat label="Break-even ROAS" value={formatRatio(r.totals.breakEvenRoas)} note="Below this, ads cost more than the orders contribute" warning={cogsWarning} />
-            <Stat label="Contribution after ads" value={money(r.totals.contributionAfterAds)} warning={cogsWarning} />
+            <Stat label="Contribution after ads" value={<ResultValue value={r.totals.contributionAfterAds} currency={currency} />} warning={cogsWarning} />
             <Stat label="Platform-reported ROAS" value={formatRatio(r.totals.platformRoas)} note={r.totals.platformValue === null ? "No platform reports a value" : `Value ${money(r.totals.platformValue)}`} />
             <Stat label="UTM-modeled ROAS" value={formatRatio(r.totals.utmRoas)} note={`UTM revenue ${money(r.totals.utmRevenue)}`} />
           </StatGrid>
@@ -164,7 +160,7 @@ export function AdvertisingView() {
                             <Roas value={c.utmRoas} below={c.utmBelowBreakEven} />
                           </TD>
                           <TD className="pr-5 text-right tabular">
-                            <Signed value={c.utmProfitAfterAds} currency={currency} />
+                            <ResultValue value={c.utmProfitAfterAds} currency={currency} />
                           </TD>
                         </>
                       ) : (

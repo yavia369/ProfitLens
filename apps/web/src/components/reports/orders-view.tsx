@@ -13,11 +13,11 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { apiGet } from "@/lib/api-client";
-import { formatCount, formatDate, formatMoney, formatPercent, signOf } from "@/lib/format";
+import { formatCount, formatDate, formatMoney } from "@/lib/format";
 import { useReportParams } from "@/lib/use-report-params";
-import { cn } from "@/lib/utils";
 import { OrderDrawer } from "./order-drawer";
 import { OrderStatusBadge } from "./status-badge";
+import { ResultValue } from "@/components/ui/result-value";
 
 type Sort = "processedAt" | "revenue" | "profit" | "margin";
 interface OrdersResponse {
@@ -133,8 +133,12 @@ export function OrdersView() {
                   <TD className="text-right tabular text-muted-foreground">{formatMoney(r.cogs, currency, { asCost: true })}</TD>
                   <TD className="text-right tabular text-muted-foreground">{formatMoney(r.shippingCost, currency, { asCost: true })}</TD>
                   <TD className="text-right tabular text-muted-foreground">{formatMoney(r.transactionFees, currency, { asCost: true })}</TD>
-                  <TD className={cn("text-right font-medium tabular", signOf(r.profit) === -1 && "text-negative")}>{formatMoney(r.profit, currency)}</TD>
-                  <TD className="text-right tabular">{formatPercent(r.margin)}</TD>
+                  <TD className="text-right font-medium tabular">
+                    <ResultValue value={r.profit} currency={currency} />
+                  </TD>
+                  <TD className="text-right tabular">
+                    <ResultValue value={r.margin} currency={currency} percent />
+                  </TD>
                 </TR>
               ))}
             </TBody>

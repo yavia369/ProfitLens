@@ -11,11 +11,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { apiGet } from "@/lib/api-client";
-import { formatCount, formatMoney, formatPercent, signOf } from "@/lib/format";
+import { formatCount, formatMoney, formatPercent } from "@/lib/format";
 import { useReportParams } from "@/lib/use-report-params";
-import { cn } from "@/lib/utils";
 import { Stat, StatGrid } from "./stat";
 import { CostStatusBadge } from "./status-badge";
+import { ResultValue } from "@/components/ui/result-value";
 
 export function ProductDetailView({ productId }: { productId: string }) {
   const [params, , qs] = useReportParams();
@@ -59,8 +59,8 @@ export function ProductDetailView({ productId }: { productId: string }) {
             <Stat label="Net sales" value={money(r.totals.netSales)} note={`${formatPercent(r.totals.shareOfNetSales)} of all product sales`} />
             <Stat label="Returns" value={formatMoney(r.totals.returns, currency, { asCost: true })} />
             <Stat label="COGS" value={formatMoney(r.totals.cogs, currency, { asCost: true })} warning={missingCost ? "Some variants have no cost" : null} />
-            <Stat label="Gross profit" value={money(r.totals.grossProfit)} warning={missingCost ? "Overstated: some variants have no cost" : null} />
-            <Stat label="Gross margin" value={formatPercent(r.totals.grossMargin)} />
+            <Stat label="Gross profit" value={<ResultValue value={r.totals.grossProfit} currency={currency} />} warning={missingCost ? "Overstated: some variants have no cost" : null} />
+            <Stat label="Gross margin" value={<ResultValue value={r.totals.grossMargin} currency={currency} percent />} />
           </StatGrid>
 
           <Card>
@@ -90,7 +90,9 @@ export function ProductDetailView({ productId }: { productId: string }) {
                         <p className="text-xs text-subtle">{a.description}</p>
                       </TD>
                       <TD className="text-right tabular">{formatMoney(a.allocated, currency, { asCost: true })}</TD>
-                      <TD className={cn("pr-5 text-right font-medium tabular", signOf(a.profitAfterAds) === -1 && "text-negative")}>{money(a.profitAfterAds)}</TD>
+                      <TD className="pr-5 text-right font-medium tabular">
+                        <ResultValue value={a.profitAfterAds} currency={currency} />
+                      </TD>
                     </TR>
                   ))}
                 </TBody>
@@ -128,8 +130,12 @@ export function ProductDetailView({ productId }: { productId: string }) {
                       <TD className="text-right tabular">{formatCount(v.unitsSold)}</TD>
                       <TD className="text-right tabular">{money(v.netSales)}</TD>
                       <TD className="text-right tabular text-muted-foreground">{formatMoney(v.cogs, currency, { asCost: true })}</TD>
-                      <TD className={cn("text-right font-medium tabular", signOf(v.grossProfit) === -1 && "text-negative")}>{money(v.grossProfit)}</TD>
-                      <TD className="text-right tabular">{formatPercent(v.grossMargin)}</TD>
+                      <TD className="text-right font-medium tabular">
+                        <ResultValue value={v.grossProfit} currency={currency} />
+                      </TD>
+                      <TD className="text-right tabular">
+                        <ResultValue value={v.grossMargin} currency={currency} percent />
+                      </TD>
                       <TD className="pr-5">
                         <CostStatusBadge status={v.costStatus} />
                       </TD>

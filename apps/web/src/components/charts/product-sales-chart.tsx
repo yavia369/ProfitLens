@@ -3,8 +3,9 @@
 import type { ProductDetailReport } from "@profitlens/core";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatCount, formatDate, formatMoney } from "@/lib/format";
+import { formatCount, formatDate, formatMoney, formatResult } from "@/lib/format";
 import { ChartFrame, LegendItem, TooltipCard } from "./chart-frame";
+import { ResultValue } from "@/components/ui/result-value";
 
 const C = { sales: "var(--series-1)", profit: "var(--series-3)" };
 type Point = ProductDetailReport["series"][number];
@@ -41,7 +42,9 @@ export function ProductSalesChart({ series, currency }: { series: readonly Point
                 <TD>{formatDate(p.date)}</TD>
                 <TD className="text-right tabular">{formatCount(p.unitsSold)}</TD>
                 <TD className="text-right tabular">{formatMoney(p.netSales, currency)}</TD>
-                <TD className="text-right tabular">{formatMoney(p.grossProfit, currency)}</TD>
+                <TD className="text-right tabular">
+                  <ResultValue value={p.grossProfit} currency={currency} />
+                </TD>
               </TR>
             ))}
           </TBody>
@@ -71,7 +74,7 @@ export function ProductSalesChart({ series, currency }: { series: readonly Point
                     rows={[
                       { label: "Units", value: formatCount(p.unitsSold) },
                       { color: C.sales, label: "Net sales", value: formatMoney(p.netSales, currency) },
-                      { color: C.profit, label: "Gross profit", value: formatMoney(p.grossProfit, currency) },
+                      { color: C.profit, label: "Gross profit", value: formatResult(p.grossProfit, currency) },
                     ]}
                   />
                 );

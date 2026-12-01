@@ -10,30 +10,48 @@ function asIntl(value: NumericString): Intl.StringNumericLiteral {
   return value as Intl.StringNumericLiteral;
 }
 
+/** Typographic minus (U+2212): unmistakable next to digits, unlike the hyphen Intl emits. */
+const MINUS = "\u2212";
+const withMinus = (formatted: string) => formatted.replace("-", MINUS);
+/** Whether a formatted result shows as negative (after display rounding, so colour and sign always agree). */
+export const showsLoss = (formatted: string) => formatted.includes(MINUS);
+
 export function formatMoney(
   value: NumericString | null,
   currency: string,
-  opts: { compact?: boolean; asCost?: boolean; signDisplay?: "auto" | "always" | "exceptZero" } = {},
+  opts: { compact?: boolean; asCost?: boolean; result?: boolean; signDisplay?: "auto" | "always" | "exceptZero" } = {},
 ): string {
   if (value === null) return "—";
   const fmt = new Intl.NumberFormat(LOCALE, {
     style: "currency",
     currency,
-    // An explicit sign display means a signed change (+/−), not a ledger amount in parentheses.
-    currencySign: opts.signDisplay ? "standard" : "accounting",
+    // An explicit sign display means a signed change (+/−) and a result a plain minus; other ledger amounts use parentheses.
+    currencySign: opts.signDisplay || opts.result ? "standard" : "accounting",
     notation: opts.compact ? "compact" : "standard",
     maximumFractionDigits: opts.compact ? 1 : 2,
     minimumFractionDigits: opts.compact ? 0 : 2,
-    signDisplay: opts.signDisplay ?? "auto",
+    // "negative": a result that rounds to zero shows no sign.
+    signDisplay: opts.signDisplay ?? (opts.result ? "negative" : "auto"),
   });
   // Costs are stored positive and shown as deductions in accounting parentheses.
   const v = opts.asCost && !value.startsWith("-") && !/^0(\.0*)?$/.test(value) ? `-${value}` : value;
-  return fmt.format(asIntl(v));
+  const out = fmt.format(asIntl(v));
+  return opts.result ? withMinus(out) : out;
+}
+
+/**
+ * Profit, contribution or another result that can be a loss: a leading minus sign instead of the accounting
+ * parentheses used for ledger amounts and costs (P&L), which are easy to overlook on a dashboard.
+ */
+export function formatResult(value: NumericString | null, currency: string, opts: { compact?: boolean } = {}): string {
+  return formatMoney(value, currency, { ...opts, result: true });
 }
 
 export function formatPercent(ratio: NumericString | null, digits = 1): string {
   if (ratio === null) return "—";
-  return new Intl.NumberFormat(LOCALE, { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(asIntl(ratio));
+  return withMinus(
+    new Intl.NumberFormat(LOCALE, { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: "negative" }).format(asIntl(ratio)),
+  );
 }
 
 export function formatRatio(value: NumericString | null): string {

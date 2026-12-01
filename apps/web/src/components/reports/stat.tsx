@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 /** A labelled figure with an optional note and warning (warnings carry text, never colour alone). */
-export function Stat({ label, value, note, warning }: { label: string; value: string; note?: ReactNode; warning?: string | null }) {
+export function Stat({ label, value, note, warning }: { label: string; value: ReactNode; note?: ReactNode; warning?: string | null }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-sm leading-snug text-muted-foreground">{label}</span>

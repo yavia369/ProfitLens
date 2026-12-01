@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toCsv } from "../csv";
-import { formatChange, formatMoney, formatPercent, formatRatio, plainAmount, signOf } from "../format";
+import { formatChange, formatMoney, formatPercent, formatRatio, formatResult, plainAmount, showsLoss, signOf } from "../format";
 
 describe("presentation formatting", () => {
   it("formats decimal strings exactly, without float artefacts", () => {
@@ -15,6 +15,21 @@ describe("presentation formatting", () => {
     expect(formatMoney("-5.00", "AUD")).toBe("($5.00)");
     expect(formatMoney("-5.00", "AUD", { signDisplay: "exceptZero" })).toBe("-$5.00"); // a signed change, not a ledger amount
     expect(formatMoney("5", "AUD", { signDisplay: "exceptZero" })).toBe("+$5.00");
+  });
+
+  it("shows profit-type results with a minus sign instead of parentheses, so a loss is obvious", () => {
+    expect(formatResult("-117.98", "USD")).toBe("\u2212USD\u00a0117.98");
+    expect(formatResult("117.98", "USD")).toBe("USD\u00a0117.98");
+    expect(formatResult("-5.00", "AUD")).toBe("\u2212$5.00");
+    expect(formatResult("-0.001", "AUD")).toBe("$0.00"); // rounds to zero: no sign, so it is not shown as a loss
+    expect(formatResult(null, "AUD")).toBe("—");
+    expect(formatPercent("-0.052")).toBe("\u22125.2%");
+    expect(formatPercent("-0.00001")).toBe("0.0%");
+    expect(showsLoss(formatResult("-5", "AUD"))).toBe(true);
+    expect(showsLoss(formatResult("-0.001", "AUD"))).toBe(false);
+    expect(showsLoss(formatResult("5", "AUD"))).toBe(false);
+    // Ledger amounts and costs keep accounting parentheses (P&L).
+    expect(formatMoney("-5.00", "AUD")).toBe("($5.00)");
   });
 
   it("renders null (undefined ratios) as an em dash, never 0", () => {

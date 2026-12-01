@@ -5,6 +5,7 @@ import type { KpiValue } from "@profitlens/core";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Info, Minus } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ResultValue } from "@/components/ui/result-value";
 import { formatChange, formatCount, formatMoney, formatPercent, formatRatio, signOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +13,7 @@ export function formatMetric(key: MetricKey, value: string | null, currency: str
   const def = METRICS[key];
   switch (def.format) {
     case "currency":
-      return formatMoney(value, currency, { compact, asCost: def.isCost === true });
+      return formatMoney(value, currency, { compact, asCost: def.isCost === true, result: def.isResult === true });
     case "percent":
       return formatPercent(value);
     case "ratio":
@@ -83,7 +84,11 @@ export function KpiCard({
         <MetricInfo metric={metric} />
       </div>
       <p className={cn("flex items-center gap-1.5 font-semibold tracking-tight tabular", size === "lg" ? "text-2xl" : "text-lg")}>
-        <span className="truncate">{formatMetric(metric, kpi.value, currency)}</span>
+        {def.isResult ? (
+          <ResultValue value={kpi.value} currency={currency} percent={def.format === "percent"} className="truncate" />
+        ) : (
+          <span className="truncate">{formatMetric(metric, kpi.value, currency)}</span>
+        )}
         {incomplete ? (
           <span title="Incomplete: some cost inputs are missing for this period" className="shrink-0 text-warning">
             <AlertTriangle className="size-3.5" aria-hidden />

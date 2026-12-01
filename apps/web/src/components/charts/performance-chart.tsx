@@ -4,8 +4,9 @@ import type { SeriesPoint } from "@profitlens/core";
 import type { Granularity } from "@profitlens/finance";
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatDate, formatMoney, formatPercent } from "@/lib/format";
+import { formatDate, formatMoney, formatPercent, formatResult } from "@/lib/format";
 import { ChartFrame, LegendItem, TooltipCard } from "./chart-frame";
+import { ResultValue } from "@/components/ui/result-value";
 
 const C = { revenue: "var(--series-1)", costs: "var(--series-2)", profit: "var(--series-3)" };
 
@@ -51,8 +52,12 @@ export function PerformanceChart({ series, currency, granularity }: { series: re
                 </TD>
                 <TD className="text-right tabular">{formatMoney(p.revenue, currency)}</TD>
                 <TD className="text-right tabular">{formatMoney(p.totalCosts, currency, { asCost: true })}</TD>
-                <TD className="text-right tabular">{formatMoney(p.netProfit, currency)}</TD>
-                <TD className="text-right tabular">{formatPercent(p.netMargin)}</TD>
+                <TD className="text-right tabular">
+                  <ResultValue value={p.netProfit} currency={currency} />
+                </TD>
+                <TD className="text-right tabular">
+                  <ResultValue value={p.netMargin} currency={currency} percent />
+                </TD>
               </TR>
             ))}
           </TBody>
@@ -89,7 +94,7 @@ export function PerformanceChart({ series, currency, granularity }: { series: re
                     rows={[
                       { color: C.revenue, label: "Revenue", value: formatMoney(p.revenue, currency) },
                       { color: C.costs, label: "Total costs", value: formatMoney(p.totalCosts, currency, { asCost: true }) },
-                      { color: C.profit, label: "Net profit", value: formatMoney(p.netProfit, currency) },
+                      { color: C.profit, label: "Net profit", value: formatResult(p.netProfit, currency) },
                       { label: "Net margin", value: formatPercent(p.netMargin) },
                     ]}
                   />

@@ -7,6 +7,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatPercent } from "@/lib/format";
 import { ChartFrame, TooltipCard } from "./chart-frame";
 import { bucketLabel } from "./performance-chart";
+import { ResultValue } from "@/components/ui/result-value";
 
 /** Net margin gets its own chart instead of a second y-axis on the currency chart. */
 export function MarginChart({ series, granularity }: { series: readonly SeriesPoint[]; granularity: Granularity }) {
@@ -27,7 +28,9 @@ export function MarginChart({ series, granularity }: { series: readonly SeriesPo
             {series.map((p) => (
               <TR key={p.bucket}>
                 <TD>{bucketLabel(p.bucket, granularity)}</TD>
-                <TD className="text-right tabular">{formatPercent(p.netMargin)}</TD>
+                <TD className="text-right tabular">
+                  <ResultValue value={p.netMargin} percent />
+                </TD>
               </TR>
             ))}
           </TBody>

@@ -15,6 +15,8 @@ export interface MetricDefinition {
   readonly description: string;
   /** Costs are displayed as deductions (accounting parentheses). */
   readonly isCost?: boolean;
+  /** Profit-type results that can fall below zero (a loss): shown with a minus sign, and in red when negative. */
+  readonly isResult?: boolean;
   compute(t: ComponentTotals): Decimal | null;
 }
 
@@ -31,10 +33,10 @@ const totalCosts = (t: ComponentTotals) => variableCosts(t).plus(t.adSpend).plus
 const orders = (t: ComponentTotals) => new Decimal(t.ordersCount);
 
 const defs = [
-  { key: "netProfit", label: "Net profit", format: "currency", polarity: "higher_is_better",
+  { key: "netProfit", label: "Net profit", format: "currency", polarity: "higher_is_better", isResult: true,
     formula: "Contribution after ads − fixed expenses",
     description: "Management estimate of profit after all recognised costs.", compute: netProfit },
-  { key: "netMargin", label: "Net margin", format: "percent", polarity: "higher_is_better",
+  { key: "netMargin", label: "Net margin", format: "percent", polarity: "higher_is_better", isResult: true,
     formula: "Net profit ÷ revenue", description: "Share of revenue kept as net profit.",
     compute: (t) => ratio(netProfit(t), t.revenue) },
   { key: "revenue", label: "Revenue", format: "currency", polarity: "higher_is_better",
@@ -60,9 +62,9 @@ const defs = [
     formula: "Revenue ÷ orders", description: "", compute: (t) => ratio(t.revenue, orders(t)) },
   { key: "cogs", label: "COGS", format: "currency", polarity: "lower_is_better", isCost: true,
     formula: "Units × landed unit cost effective on the order date, net of restocked returns", description: "", compute: (t) => t.cogs },
-  { key: "grossProfit", label: "Gross profit", format: "currency", polarity: "higher_is_better",
+  { key: "grossProfit", label: "Gross profit", format: "currency", polarity: "higher_is_better", isResult: true,
     formula: "Revenue − COGS", description: "", compute: (t) => t.revenue.minus(t.cogs) },
-  { key: "grossMargin", label: "Gross margin", format: "percent", polarity: "higher_is_better",
+  { key: "grossMargin", label: "Gross margin", format: "percent", polarity: "higher_is_better", isResult: true,
     formula: "Gross profit ÷ revenue", description: "", compute: (t) => ratio(t.revenue.minus(t.cogs), t.revenue) },
   { key: "shippingCost", label: "Shipping costs", format: "currency", polarity: "lower_is_better", isCost: true,
     formula: "Carrier/fulfilment cost paid by the store (actual, override or rule)", description: "", compute: (t) => t.shippingCost },
@@ -79,11 +81,11 @@ const defs = [
     compute: (t) => t.fixedExpenses.plus(t.variableExpenses).plus(t.adLinkedExpenses) },
   { key: "totalCosts", label: "Total costs", format: "currency", polarity: "lower_is_better", isCost: true,
     formula: "Variable costs + ad spend + fixed expenses", description: "", compute: totalCosts },
-  { key: "contributionBeforeAds", label: "Contribution (before ads)", format: "currency", polarity: "higher_is_better",
+  { key: "contributionBeforeAds", label: "Contribution (before ads)", format: "currency", polarity: "higher_is_better", isResult: true,
     formula: "Revenue − COGS − fulfilment − fees − chargebacks − variable expenses", description: "", compute: contributionBeforeAds },
-  { key: "contributionMargin", label: "Contribution margin", format: "percent", polarity: "higher_is_better",
+  { key: "contributionMargin", label: "Contribution margin", format: "percent", polarity: "higher_is_better", isResult: true,
     formula: "Contribution before ads ÷ revenue", description: "", compute: (t) => ratio(contributionBeforeAds(t), t.revenue) },
-  { key: "contributionAfterAds", label: "Contribution (after ads)", format: "currency", polarity: "higher_is_better",
+  { key: "contributionAfterAds", label: "Contribution (after ads)", format: "currency", polarity: "higher_is_better", isResult: true,
     formula: "Contribution before ads − ad spend − ad-linked expenses", description: "", compute: contributionAfterAds },
   { key: "roas", label: "ROAS (blended)", format: "ratio", polarity: "higher_is_better",
     formula: "Revenue ÷ ad spend", description: "Store-level, not platform-reported.", compute: (t) => ratio(t.revenue, t.adSpend) },
@@ -105,7 +107,7 @@ const defs = [
     compute: (t) => ratio(t.adSpend, new Decimal(t.newCustomers)) },
   { key: "costPerOrder", label: "Cost per order", format: "currency", polarity: "lower_is_better",
     formula: "Total costs ÷ orders", description: "", compute: (t) => ratio(totalCosts(t), orders(t)) },
-  { key: "profitPerOrder", label: "Profit per order", format: "currency", polarity: "higher_is_better",
+  { key: "profitPerOrder", label: "Profit per order", format: "currency", polarity: "higher_is_better", isResult: true,
     formula: "Net profit ÷ orders", description: "", compute: (t) => ratio(netProfit(t), orders(t)) },
   { key: "refundRate", label: "Refund rate", format: "percent", polarity: "lower_is_better",
     formula: "Returns ÷ gross sales", description: "", compute: (t) => ratio(t.returns, t.grossSales) },

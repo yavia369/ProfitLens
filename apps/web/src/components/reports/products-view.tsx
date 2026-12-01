@@ -15,10 +15,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { apiGet } from "@/lib/api-client";
 import { downloadCsv, toCsv } from "@/lib/csv";
-import { formatCount, formatMoney, formatPercent, signOf } from "@/lib/format";
+import { formatCount, formatMoney, signOf } from "@/lib/format";
 import { useReportParams } from "@/lib/use-report-params";
-import { cn } from "@/lib/utils";
 import { CostStatusBadge } from "./status-badge";
+import { ResultValue } from "@/components/ui/result-value";
 
 type SortKey = "unitsSold" | "netSales" | "grossProfit" | "grossMargin";
 const COLUMNS: { key: SortKey; label: string }[] = [
@@ -161,13 +161,19 @@ export function ProductsView() {
                   <TD className="text-muted-foreground">{r.sku}</TD>
                   <TD className="text-right tabular">{formatCount(r.unitsSold)}</TD>
                   <TD className="text-right tabular">{formatMoney(r.netSales, currency)}</TD>
-                  <TD className={cn("text-right font-medium tabular", signOf(r.grossProfit) === -1 && "text-negative")}>{formatMoney(r.grossProfit, currency)}</TD>
-                  <TD className="text-right tabular">{formatPercent(r.grossMargin)}</TD>
+                  <TD className="text-right font-medium tabular">
+                    <ResultValue value={r.grossProfit} currency={currency} />
+                  </TD>
+                  <TD className="text-right tabular">
+                    <ResultValue value={r.grossMargin} currency={currency} percent />
+                  </TD>
                   <TD className="text-right tabular text-muted-foreground">{formatMoney(r.cogs, currency, { asCost: true })}</TD>
                   {alloc ? (
                     <>
                       <TD className="text-right tabular text-muted-foreground">{formatMoney(r.allocatedAdSpend, currency, { asCost: true })}</TD>
-                      <TD className={cn("text-right tabular", signOf(r.profitAfterAds) === -1 && "text-negative")}>{formatMoney(r.profitAfterAds, currency)}</TD>
+                      <TD className="text-right tabular">
+                        <ResultValue value={r.profitAfterAds} currency={currency} />
+                      </TD>
                     </>
                   ) : null}
                   <TD>
